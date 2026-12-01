@@ -1,0 +1,177 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int         @id @default(autoincrement())
+  name          String
+  email         String      @unique
+  passwordHash  String
+  role          String      // 'teacher' | 'student'
+  phone         String      @default("")
+  state         String      @default("Selangor")
+  createdAt     DateTime    @default(now())
+  student       Student?
+  taughtClasses Classroom[] @relation("TeacherClasses")
+}
+
+model Classroom {
+  id                Int              @id @default(autoincrement())
+  code              String           @unique
+  name              String
+  subject           String
+  formLevel         String           @default("Form 4 & 5")
+  classType         String           @default("Group") // 'Group' | 'Personal'
+  scheduleText      String           @default("")
+  venue             String           @default("")
+  monthlyFee        Int              @default(150)
+  description       String           @default("")
+  createdAt         DateTime         @default(now())
+  teacherId         Int
+  teacher           User             @relation("TeacherClasses", fields: [teacherId], references: [id], onDelete: Cascade)
+  enrollments       Enrollment[]
+  attendanceRecords Attendance[]
+  feeRecords        FeeRecord[]
+  receipts          Receipt[]
+  bookings          TuitionBooking[]
+  materials         Material[]
+  announcements     Announcement[]
+  calendarEvents    CalendarEvent[]
+}
+
+model Student {
+  id                Int              @id @default(autoincrement())
+  code              String           @unique
+  userId            Int?             @unique
+  user              User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name              String
+  classForm         String
+  subjects          String           // JSON string array
+  school            String
+  personalPhone     String           @default("")
+  parentName        String
+  parentPhone       String
+  homeAddress       String           @default("")
+  monthlyFee        Int              @default(150)
+  joined            String
+  active            Boolean          @default(true)
+  enrollments       Enrollment[]
+  attendanceRecords Attendance[]
+  feeRecords        FeeRecord[]
+  receipts          Receipt[]
+  bookings          TuitionBooking[]
+}
+
+model Enrollment {
+  id          Int       @id @default(autoincrement())
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  studentId   Int
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  joinedAt    String
+  active      Boolean   @default(true)
+
+  @@unique([classroomId, studentId])
+}
+
+model Attendance {
+  id          Int       @id @default(autoincrement())
+  date        String    // YYYY-MM-DD
+  attended    Boolean
+  studentId   Int
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, classroomId, date])
+}
+
+model FeeRecord {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique
+  studentId   Int
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  monthIndex  Int
+  year        Int
+  month       String
+  amount      Int
+  paymentDate String?
+  status      String    @default("Pending") // 'Paid' | 'Pending' | 'Overdue'
+  receipts    Receipt[]
+
+  @@unique([studentId, classroomId, monthIndex, year])
+}
+
+model Receipt {
+  id             Int        @id @default(autoincrement())
+  uploadDate     String
+  feesMonthDate  String
+  refNo          String
+  senderBankName String
+  amount         Int        @default(0)
+  notes          String     @default("")
+  fileUrl        String?
+  status         String     @default("Pending") // 'Pending' | 'Verified' | 'Rejected'
+  studentId      Int
+  student        Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId    Int
+  classroom      Classroom  @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  feeRecordId    Int?
+  feeRecord      FeeRecord? @relation(fields: [feeRecordId], references: [id], onDelete: SetNull)
+}
+
+model TuitionBooking {
+  id           Int       @id @default(autoincrement())
+  studentId    Int
+  student      Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId  Int
+  classroom    Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  datetime     String
+  subject      String
+  durationMins Int       @default(60)
+  price        Int
+  notes        String    @default("")
+  status       String    @default("Requested") // 'Requested' | 'Approved' | 'Declined' | 'Completed'
+}
+
+model Material {
+  id          Int       @id @default(autoincrement())
+  uploadDate  String
+  uploadName  String
+  subject     String
+  formLevel   String    @default("All Forms")
+  description String    @default("")
+  fileUrl     String    @default("")
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+}
+
+model Announcement {
+  id          Int       @id @default(autoincrement())
+  title       String
+  content     String
+  audience    String    @default("All")
+  pinned      Boolean   @default(false)
+  createdAt   String
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+}
+
+model CalendarEvent {
+  id          Int       @id @default(autoincrement())
+  title       String
+  date        String
+  time        String    @default("")
+  eventType   String    @default("Group Class") // 'Group Class' | 'Personal Tuition' | 'Holiday'
+  venue       String    @default("")
+  notes       String    @default("")
+  classroomId Int
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+}
